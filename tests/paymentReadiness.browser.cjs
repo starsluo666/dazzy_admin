@@ -16,6 +16,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
       ['payment', '微信收款', 'HUIFU_PAYMENT_ENABLED', 'configured'],
       ['distribution', '达人订单延时分账', 'HUIFU_PROVIDER_DISTRIBUTION_ENABLED', 'configured'],
       ['balance', '余额／组合支付的达人结算', 'HUIFU_PROVIDER_BALANCE_PAYMENT_ENABLED', 'incomplete'],
+      ['transport', '交通费余额支付', 'HUIFU_PROVIDER_TRANSPORT_PAYMENT_ENABLED', 'configured'],
       ['withdrawal', '达人主动提现', 'HUIFU_PROVIDER_WITHDRAWAL_ENABLED', 'disabled'],
       ['reconciliation', '每日渠道对账', 'HUIFU_RECONCILIATION_ENABLED', 'configured'],
     ].map(([key, label, setting, state]) => ({ key, label, switch: setting, state,
@@ -49,6 +50,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
     await page.goto(`${base}/#/finance-recovery?view=readiness`)
     await page.getByRole('heading', { name: '资金上线检查', exact: true }).waitFor()
     await page.getByText('余额付款权限与用途已登记确认', { exact: true }).waitFor()
+    await page.getByText('交通费余额支付', { exact: true }).waitFor()
     await page.getByText('真实小额闭环与银行到账', { exact: true }).waitFor()
     await page.locator('.group-status .el-tag').first().waitFor({ state: 'visible', timeout: 5000 })
     assert.equal(await page.getByRole('button', { name: '确认登记', exact: true }).count(), 0)

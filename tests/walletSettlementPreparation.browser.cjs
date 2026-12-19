@@ -56,7 +56,26 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
       else if (url.pathname.endsWith('/admin/me/')) data = { user: { nickname: '离线财务测试', phone: '' }, organization: null, permissions: ['*'], role_name: '管理员', data_scope: 'all', city_codes: [] }
       else if (url.pathname.endsWith('/admin/work/summary/')) data = { total: 0, unread_count: 0, todos: [] }
       else if (url.pathname.endsWith('/admin/provider-order-finance/')) data = {
-        items: url.searchParams.get('record_type') === 'settlement' ? [settlement()] : [], pagination: { total: 1 },
+        items: url.searchParams.get('record_type') === 'settlement' ? [mode === 'transport' ? {
+          ...settlement(), net_service_fee_amount: 8000, net_transport_fee_amount: 2000,
+          provider_service_income_amount: 6000, platform_commission_rate: '25.00',
+          distribution_plan: {
+            plan_no: 'TEST-PLAN-002', revision: 1, status: 'ready', status_label: '业务条件已满足',
+            funding_type: 'external', funding_type_label: '全额外部支付', blockers: [],
+            funding_snapshot: { wallet_paid_amount: 0, wallet_refunded_amount: 0,
+              external_paid_amount: 10000, external_refunded_amount: 0 },
+            fee_policy_snapshot: { bearer: 'platform' },
+          },
+          distribution: {
+            route: 'delayed', route_label: '延时分账与交通费余额支付', req_seq_id: 'PD-OFFLINE-001',
+            status: 'succeeded', status_label: '分账与交通费均已到账（非银行卡到账）',
+            provider_amount: 8000, platform_amount: 2000, payment_fee_flag: '2', payment_fee_amount: 35,
+            platform_split_amount: 3965, split_amount: 9965, split_fee_amount: 0, provider_split_amount: 6000,
+            split_status_label: '渠道分账成功', transport_amount: 2000, transport_status_label: '已到账',
+            transport_req_seq_id: 'PT-OFFLINE-001', transport_response_code: '00000000',
+            account_payment_fee_amount: 0, attention_reason: '', last_queried_at: '2026-12-19T00:00:00Z',
+          },
+        } : settlement()] : [], pagination: { total: 1 },
         summary: { paid_amount: 10000, refunded_amount: 0, pending_settlement_amount: 0, settled_amount: 8000, exception_count: 0 },
       }
       await route.fulfill({ json: { data } })
@@ -81,7 +100,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
     const screenshot = process.env.TEST_SCREENSHOT || require('node:path').join(require('node:os').tmpdir(), 'dazzy-wallet-settlement.png')
     await page.screenshot({ path: screenshot })
     console.log(`Preview: ${screenshot}`)
-    for (const next of ['unknown', 'balance', 'balance-unknown', 'legacy']) {
+    for (const next of ['unknown', 'balance', 'balance-unknown', 'transport', 'legacy']) {
       await page.keyboard.press('Escape')
       mode = next
       await page.getByRole('button', { name: '刷新数据', exact: true }).click()
@@ -91,6 +110,18 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
         assert.equal(await panel.locator('.funding-totals dd').nth(2).innerText(), '待核实')
         assert.equal(await panel.locator('.funding-totals dd').nth(3).innerText(), '待核实')
         assert.match(await panel.innerText(), /未完整展示/)
+      } else if (next === 'transport') {
+        await page.getByText('PT-OFFLINE-001', { exact: true }).waitFor()
+        await page.getByText('PD-OFFLINE-001', { exact: true }).waitFor()
+        const amount = label => page.getByText(label, { exact: true }).locator('..').locator('dd').innerText()
+        assert.equal(await amount('交通费余额支付'), '¥20.00 · 已到账')
+        assert.equal(await amount('达人分账金额（不含交通费）'), '¥60.00')
+        assert.equal(await amount('交通费付款手续费'), '¥0.00')
+        if (process.env.TEST_TRANSPORT_SCREENSHOT) {
+          await page.setViewportSize({ width: 1440, height: 1480 })
+          const section = page.locator('.detail-drawer .channel-amounts').filter({ hasText: 'PT-OFFLINE-001' })
+          await section.screenshot({ path: process.env.TEST_TRANSPORT_SCREENSHOT })
+        }
       } else if (next.startsWith('balance')) {
         await page.getByText('平台余额支付结算', { exact: true }).waitFor()
         const fee = page.locator('dt').filter({ hasText: /^余额支付手续费（平台承担）$/ }).locator('..').locator('dd')
@@ -117,6 +148,6 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
     }
     assert.deepEqual(writes, [])
     assert.deepEqual(errors, [])
-    console.log('PASS mixed funding, balance channel state/fees, unknown totals, legacy compatibility and no financial writes')
+    console.log('PASS mixed funding, balance and transport payments, unknown totals, legacy compatibility and no financial writes')
   } finally { await browser.close() }
 })().catch(error => { console.error(error); process.exitCode = 1 })

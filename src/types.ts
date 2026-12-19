@@ -1385,6 +1385,13 @@ export interface ProviderOrderSettlementRecord {
     provider_amount: number
     platform_amount: number
     payment_fee_flag: '1' | '2' | ''
+    split_status_label?: string
+    provider_split_amount?: number
+    transport_amount?: number
+    transport_req_seq_id?: string
+    transport_status_label?: string
+    transport_response_code?: string
+    refund_fee_amount?: number | null
     platform_split_amount: number | null
     split_amount: number | null
     payment_fee_amount: number | null

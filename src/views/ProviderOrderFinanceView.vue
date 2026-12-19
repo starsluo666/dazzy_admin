@@ -262,9 +262,9 @@ onMounted(load)
           </template>
           <template v-if="selected.distribution">
             <el-alert :type="selected.distribution.attention_reason ? 'warning' : 'info'" :closable="false" :title="selected.distribution.status_label" :description="selected.distribution.attention_reason || '渠道结算成功不等于银行卡到账；本页面不支持重发付款或自动回退。'" />
-            <dl>
+            <dl class="channel-amounts">
               <div><dt>渠道结算方式</dt><dd>{{ selected.distribution.route_label || '原支付延时分账' }}</dd></div>
-              <div><dt>出款请求流水</dt><dd>{{ selected.distribution.req_seq_id }}</dd></div>
+              <div><dt>{{ selected.distribution.transport_amount ? '分账请求流水' : '出款请求流水' }}</dt><dd>{{ selected.distribution.req_seq_id }}</dd></div>
               <div><dt>达人应收（不扣手续费）</dt><dd>{{ formatAmount(selected.distribution.provider_amount) }}</dd></div>
               <div><dt>平台抽成（扣费前）</dt><dd>{{ formatAmount(selected.distribution.platform_amount) }}</dd></div>
               <template v-if="selected.distribution.route === 'balance'">
@@ -274,14 +274,24 @@ onMounted(load)
               <template v-else>
               <div><dt>支付手续费扣款方式</dt><dd>{{ selected.distribution.payment_fee_flag === '2' ? '内扣 · 从平台份额扣除' : selected.distribution.payment_fee_flag === '1' ? '外扣 · 平台另付' : '待核实' }}</dd></div>
               <div><dt>支付手续费（平台承担）</dt><dd>{{ fundingAmount(selected.distribution.payment_fee_amount) }}</dd></div>
-              <div><dt>平台分账金额</dt><dd>{{ fundingAmount(selected.distribution.platform_split_amount) }}</dd></div>
+              <template v-if="selected.distribution.transport_amount">
+                <div><dt>延时确认状态</dt><dd>{{ selected.distribution.split_status_label }}</dd></div>
+                <div><dt>达人分账金额（不含交通费）</dt><dd>{{ fundingAmount(selected.distribution.provider_split_amount) }}</dd></div>
+                <div v-if="selected.distribution.refund_fee_amount != null"><dt>退款返还手续费</dt><dd>{{ fundingAmount(selected.distribution.refund_fee_amount) }}</dd></div>
+                <div><dt>交通费余额支付</dt><dd>{{ fundingAmount(selected.distribution.transport_amount) }} · {{ selected.distribution.transport_status_label }}</dd></div>
+                <div v-if="selected.distribution.transport_req_seq_id"><dt>交通费请求流水</dt><dd>{{ selected.distribution.transport_req_seq_id }}</dd></div>
+                <div v-if="selected.distribution.transport_response_code"><dt>交通费响应码</dt><dd>{{ selected.distribution.transport_response_code }}</dd></div>
+                <div><dt>交通费付款手续费</dt><dd>{{ fundingAmount(selected.distribution.account_payment_fee_amount) }}</dd></div>
+              </template>
+              <div><dt>{{ selected.distribution.transport_amount ? '平台确认金额（含交通费）' : '平台分账金额' }}</dt><dd>{{ fundingAmount(selected.distribution.platform_split_amount) }}</dd></div>
               <div><dt>分账请求总额</dt><dd>{{ fundingAmount(selected.distribution.split_amount) }}</dd></div>
               <div><dt>分账手续费（平台承担）</dt><dd>{{ fundingAmount(selected.distribution.split_fee_amount) }}</dd></div>
               </template>
-              <div><dt>银行卡提现</dt><dd>达人申请后另按提现单核验，不计入本单分账状态</dd></div>
+              <div><dt>银行卡提现</dt><dd>达人申请后按提现单单独核验</dd></div>
               <div><dt>最近渠道查询</dt><dd>{{ formatDateTime(selected.distribution.last_queried_at) }}</dd></div>
             </dl>
             <p v-if="selected.distribution.route === 'balance'">平台账户向达人账户支付应收金额，未再次扣用户余额。平台抽成留在平台账户，手续费另由平台承担；充值及原支付手续费不在本次重复计入。</p>
+            <p v-else-if="selected.distribution.transport_amount">平台确认金额包含交通费。平台从汇付基本户另付交通费，两笔均核实成功后，达人余额按应收总额入账一次。</p>
             <p v-else>以上分账金额为本次请求金额，到账以渠道核验状态为准。内扣已从平台份额扣除支付手续费；外扣由平台另付，不在分账金额中重复扣除。平台分账金额不等于扣除全部费用后的净收益。</p>
           </template>
           <template v-if="selected.distribution_plan">
@@ -309,4 +319,7 @@ onMounted(load)
 
 <style scoped>
 .finance-page{min-height:calc(100vh - 76px)}.page-heading{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px}.page-heading h1{margin:0;color:#172033;font-size:24px}.page-heading p{margin:6px 0 0;color:var(--muted);font-size:13px}.summary-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}.summary-grid article{display:flex;align-items:center;gap:12px;min-height:82px;padding:13px 15px;border:1px solid var(--line);border-radius:9px;background:#fff}.summary-grid .el-icon{display:grid;place-items:center;flex:0 0 39px;width:39px;height:39px;border-radius:11px;font-size:20px}.summary-grid div{display:flex;min-width:0;flex-direction:column;gap:5px}.summary-grid span{color:var(--muted);font-size:11px}.summary-grid strong{font-size:20px}.summary-grid .blue .el-icon{color:#2679e9;background:#eaf2ff}.summary-grid .orange .el-icon{color:#e97825;background:#fff0e6}.summary-grid .cyan .el-icon{color:#078f94;background:#e4f8f8}.summary-grid .green .el-icon{color:#25a267;background:#e9f8f0}.summary-grid .red .el-icon{color:#d95050;background:#fff0f0}.money-flow{display:flex;align-items:center;justify-content:center;gap:22px;margin:14px 0;padding:13px 20px;border:1px solid #cdeced;border-radius:9px;background:linear-gradient(90deg,#f5fdfd,#fff)}.money-flow>div{display:flex;align-items:center;gap:9px}.money-flow i{display:grid;place-items:center;width:27px;height:27px;border-radius:50%;color:#078f94;background:#dff7f7;font-size:12px;font-style:normal;font-weight:750}.money-flow span{display:flex;flex-direction:column;gap:2px}.money-flow strong{font-size:12px}.money-flow small{color:var(--muted);font-size:10px}.money-flow b{color:#8dcfd2;font-size:17px}.finance-panel{overflow:hidden;border:1px solid var(--line);border-radius:9px;background:#fff}.record-tabs{display:flex;height:51px;align-items:flex-end;padding:0 16px;border-bottom:1px solid var(--line)}.record-tabs button{position:relative;height:51px;padding:0 19px;border:0;color:#68717d;background:transparent;font-size:13px}.record-tabs button.active{color:#078f94;font-weight:700}.record-tabs button.active::after{position:absolute;right:14px;bottom:-1px;left:14px;height:2px;background:#08b8bd;content:''}.record-tabs em{display:inline-grid;min-width:16px;height:16px;place-items:center;margin-left:5px;border-radius:8px;color:#fff;background:#e35d5d;font-size:9px;font-style:normal}.filters{display:grid;grid-template-columns:minmax(280px,1fr) 130px 145px 68px 68px;gap:9px;padding:13px 16px;border-bottom:1px solid var(--line)}.filters .el-button+.el-button{margin-left:0}.primary-cell{display:flex;flex-direction:column;gap:4px}.primary-cell strong{font-size:12px}.primary-cell span{color:var(--muted);font-size:11px}.amount{color:#087e83}.refund-amount{color:#d45b45}.finance-panel footer{display:flex;height:55px;align-items:center;justify-content:space-between;padding:0 17px;color:var(--muted);font-size:12px}.detail-drawer{padding:27px}.detail-drawer>header{display:flex;align-items:flex-start;justify-content:space-between;padding-bottom:20px;border-bottom:1px solid var(--line)}.detail-drawer h2{margin:0;font-size:21px}.detail-drawer header p{margin:6px 0 0;color:var(--muted);font-size:12px}.detail-drawer section{margin-top:22px}.detail-drawer h3{font-size:15px}.detail-drawer dl{overflow:hidden;margin:12px 0;border:1px solid var(--line);border-radius:8px}.detail-drawer dl>div{display:flex;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}.detail-drawer dl>div:last-child{border:0}.detail-drawer dt{color:var(--muted)}.detail-drawer dd{margin:0;font-weight:650}.detail-drawer .total{background:#f5fbfb}.detail-drawer .total dd{color:#078f94;font-size:16px}.detail-drawer section>p{color:var(--muted);font-size:12px;line-height:1.7}@media(max-width:1280px){.summary-grid{grid-template-columns:repeat(3,1fr)}.money-flow{justify-content:flex-start;overflow:auto}.filters{grid-template-columns:minmax(220px,1fr) 120px 130px 64px 64px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+.channel-amounts > div { gap: 12px; align-items: baseline; }
+.channel-amounts dt { flex: 0 0 auto; max-width: 56%; }
+.channel-amounts dd { min-width: 0; overflow-wrap: anywhere; text-align: right; font-variant-numeric: tabular-nums; }
 </style>
